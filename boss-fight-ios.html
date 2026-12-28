@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>ХУЙНЮ — iOS</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%;
+      background: #0a0a12;
+      color: #eee;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      overflow: hidden;
+      position: fixed;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    /* ===== МЕНЮ ===== */
+    #menu {
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse at center, #1a1a2e 0%, #0a0a12 70%);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 14px; z-index: 50; padding: 20px;
+      text-align: center;
+    }
+    #menu h1 {
+      font-size: 2.4rem; letter-spacing: 3px;
+      color: #ff2a6d;
+      text-shadow: 0 0 18px #ff2a6d, 0 0 40px #ff2a6d55;
+    }
+    #menu p { color: #aaa; font-size: 0.95rem; max-width: 320px; line-height: 1.45; }
+    .btn {
+      background: linear-gradient(135deg, #ff2a6d, #c41e5a);
+      border: none; color: #fff;
+      padding: 16px 28px; font-size: 1.15rem;
+      border-radius: 12px; font-weight: 600;
+      min-width: 220px;
+      box-shadow: 0 4px 20px #ff2a6d55;
+    }
+    .btn.secondary {
+      background: linear-gradient(135deg, #2a6dff, #1e4ac4);
+      box-shadow: 0 4px 20px #2a6dff55;
+    }
+    .btn:active { transform: scale(0.96); opacity: 0.9; }
+    input {
+      background: #16162a; border: 2px solid #444;
+      color: #fff; padding: 14px 16px; font-size: 1rem;
+      border-radius: 10px; width: 100%; max-width: 280px;
+      text-align: center; outline: none;
+    }
+    input:focus { border-color: #ff2a6d; }
+    #roomInfo {
+      background: #16162a; padding: 12px 16px;
+      border-radius: 10px; font-family: ui-monospace, monospace;
+      font-size: 0.95rem; color: #0ff; display: none;
+      max-width: 90%; word-break: break-all;
+    }
+    #copyBtn {
+      margin-top: 8px; padding: 10px 18px; font-size: 0.95rem;
+      background: #0a3; border: none; color: #fff;
+      border-radius: 8px; display: none;
+    }
+
+    /* ===== HUD ===== */
+    #hud {
+      display: none; position: absolute;
+      top: env(safe-area-inset-top, 12px); left: 12px; right: 12px;
+      z-index: 20; pointer-events: none;
+    }
+    .bar-wrap {
+      background: #00000099; border-radius: 8px;
+      padding: 8px 12px; margin-bottom: 8px;
+    }
+    .bar-label { font-size: 0.8rem; color: #ccc; margin-bottom: 3px; }
+    .bar { height: 12px; background: #333; border-radius: 4px; overflow: hidden; }
+    .bar-fill { height: 100%; transition: width 0.15s; }
+    #bossBar .bar-fill { background: linear-gradient(90deg, #ff2a6d, #ff6b9d); }
+    #hpBar .bar-fill { background: linear-gradient(90deg, #2aff6d, #6bff9d); }
+
+    #status {
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      background: #000000cc; padding: 10px 20px;
+      border-radius: 20px; font-size: 1rem;
+      z-index: 25; display: none; pointer-events: none;
+    }
+
+    /* ===== ТАЧ-УПРАВЛЕНИЕ ===== */
+    #touchUI {
+      display: none; position: absolute; inset: 0;
+      z-index: 15; pointer-events: none;
+    }
+    #touchUI > * { pointer-events: auto; }
+
+    /* Джойстик */
+    #joystickZone {
+      position: absolute;
+      left: 20px; bottom: 30px;
+      width: 140px; height: 140px;
+    }
+    #joystickBase {
+      width: 140px; height: 140px;
+      border-radius: 50%;
+      background: #ffffff18;
+      border: 2px solid #ffffff33;
+      position: relative;
+    }
+    #joystickKnob {
+      width: 60px; height: 60px;
+      border-radius: 50%;
+      background: #ffffff55;
+      border: 2px solid #ffffff88;
+      position: absolute;
+      left: 40px; top: 40px;
+      transition: background 0.1s;
+    }
+
+    /* Кнопки справа */
+    #btnShoot {
+      position: absolute;
+      right: 30px; bottom: 50px;
+      width: 90px; height: 90px;
+      border-radius: 50%;
+      background: #ff2a6dcc;
+      border: 3px solid #ff6b9d;
+      color: #fff; font-size: 1.1rem; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 20px #ff2a6d66;
+    }
+    #btnShoot:active, #btnShoot.active {
+      background: #ff2a6d; transform: scale(0.92);
+    }
+    #btnJump {
+      position: absolute;
+      right: 40px; bottom: 160px;
+      width: 70px; height: 70px;
+      border-radius: 50%;
+      background: #2a6dffcc;
+      border: 3px solid #6b9dff;
+      color: #fff; font-size: 0.95rem; font-weight: 600;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #btnJump:active { background: #2a6dff; transform: scale(0.92); }
+
+    /* Зона взгляда (правая половина экрана) */
+    #lookZone {
+      position: absolute;
+      right: 0; top: 0; bottom: 0;
+      width: 55%;
+      /* прозрачная, только для жестов */
+    }
+
+    #winLose {
+      position: absolute; inset: 0;
+      background: #000000ee;
+      display: none; flex-direction: column;
+      align-items: center; justify-content: center;
+      z-index: 60; gap: 18px; text-align: center; padding: 20px;
+    }
+    #winLose h2 { font-size: 2.2rem; }
+    .win { color: #2aff6d; text-shadow: 0 0 25px #2aff6d; }
+    .lose { color: #ff2a6d; text-shadow: 0 0 25px #ff2a6d; }
+
+    #damageFlash {
+      position: absolute; inset: 0;
+      background: #ff000055; pointer-events: none;
+      opacity: 0; transition: opacity 0.1s; z-index: 12;
+    }
+
+    #orientationHint {
+      display: none; position: absolute; inset: 0;
+      background: #0a0a12; z-index: 100;
+      flex-direction: column; align-items: center; justify-content: center;
+      gap: 16px; text-align: center; padding: 30px;
+    }
+    #orientationHint span { font-size: 3rem; }
+  </style>
+</head>
+<body>
+  <div id="orientationHint">
+    <span>📱➡️</span>
+    <p style="font-size:1.2rem;color:#ccc;">Поверни телефон<br><b>горизонтально</b></p>
+  </div>
+
+  <div id="menu">
+    <h1>ХУЙНЮ</h1>
+    <p>Совместный босс-файт для двоих.<br>Работает на iPhone через Safari.</p>
+    <button class="btn" id="btnHost">Создать комнату</button>
+    <input type="text" id="joinId" placeholder="ID комнаты друга" autocomplete="off" autocorrect="off">
+    <button class="btn secondary" id="btnJoin">Подключиться</button>
+    <div id="roomInfo"></div>
+    <button id="copyBtn">Скопировать ID</button>
+    <p style="font-size:0.8rem;color:#666;margin-top:10px;">
+      Лучше играть в горизонтальной ориентации
+    </p>
+  </div>
+
+  <div id="hud">
+    <div class="bar-wrap">
+      <div class="bar-label">Твоё HP</div>
+      <div class="bar" id="hpBar"><div class="bar-fill" style="width:100%"></div></div>
+    </div>
+    <div class="bar-wrap">
+      <div class="bar-label">ХУЙНЮ</div>
+      <div class="bar" id="bossBar"><div class="bar-fill" style="width:100%"></div></div>
+    </div>
+  </div>
+
+  <div id="status"></div>
+  <div id="damageFlash"></div>
+
+  <div id="touchUI">
+    <div id="joystickZone">
+      <div id="joystickBase">
+        <div id="joystickKnob"></div>
+      </div>
+    </div>
+    <div id="lookZone"></div>
+    <div id="btnShoot">ОГОНЬ</div>
+    <div id="btnJump">ПРЫЖОК</div>
+  </div>
+
+  <div id="winLose">
+    <h2 id="winLoseText"></h2>
+    <button class="btn" onclick="location.reload()">Играть снова</button>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script>
+    // ==================== НАСТРОЙКИ ====================
+    const BOSS_MAX_HP = 800;
+    const PLAYER_MAX_HP = 120;
+    const BOSS_SPEED = 2.6;
+    const PLAYER_SPEED = 8.5;
+    const BULLET_SPEED = 50;
+    const BULLET_DAMAGE = 12;
+    const BOSS_DAMAGE = 16;
+    const FIRE_RATE = 0.2;
+    const GRAVITY = 26;
+    const JUMP_FORCE = 11.5;
+
+    // ==================== СОСТОЯНИЕ ====================
+    let scene, camera, renderer, clock;
+    let localPlayer, remotePlayer = null;
+    let boss, bossMesh, bossHp = BOSS_MAX_HP;
+    let bullets = [];
+    let canFire = true;
+    let isHost = false;
+    let peer, conn = null;
+    let gameStarted = false;
+    let playerHp = PLAYER_MAX_HP;
+    let yaw = 0, pitch = 0.15;
+    let velocityY = 0;
+    let isGrounded = true;
+    let lastBossAttack = 0;
+    let remoteState = null;
+
+    // Тач
+    let joyActive = false;
+    let joyVec = { x: 0, y: 0 };
+    let lookTouchId = null;
+    let lastLookX = 0, lastLookY = 0;
+    let shootHeld = false;
+
+    // ==================== UI ====================
+    const menu = document.getElementById('menu');
+    const roomInfo = document.getElementById('roomInfo');
+    const statusEl = document.getElementById('status');
+    const hud = document.getElementById('hud');
+    const touchUI = document.getElementById('touchUI');
+    const winLose = document.getElementById('winLose');
+    const damageFlash = document.getElementById('damageFlash');
+    const copyBtn = document.getElementById('copyBtn');
+    const orientationHint = document.getElementById('orientationHint');
+
+    function setStatus(t) {
+      statusEl.style.display = t ? 'block' : 'none';
+      statusEl.textContent = t;
+    }
+    function updateBars() {
+      document.querySelector('#hpBar .bar-fill').style.width = (playerHp / PLAYER_MAX_HP * 100) + '%';
+      document.querySelector('#bossBar .bar-fill').style.width = (Math.max(0, bossHp) / BOSS_MAX_HP * 100) + '%';
+    }
+
+    // Ориентация
+    function checkOrientation() {
+      const isPortrait = window.innerHeight > window.innerWidth;
+      orientationHint.style.display = isPortrait ? 'flex' : 'none';
+    }
+    window.addEventListener('resize', () => {
+      checkOrientation();
+      if (renderer) {
+        camera.aspect = innerWidth / innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(innerWidth, innerHeight);
+      }
+    });
+    checkOrientation();
+
+    // ==================== 3D ====================
+    function initScene() {
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0a0a18);
+      scene.fog = new THREE.Fog(0x0a0a18, 35, 100);
+
+      camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 150);
+      camera.position.set(0, 3, 10);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      document.body.appendChild(renderer.domElement);
+
+      const amb = new THREE.AmbientLight(0x334455, 0.7);
+      scene.add(amb);
+      const dir = new THREE.DirectionalLight(0xffeedd, 1.0);
+      dir.position.set(15, 30, 10);
+      dir.castShadow = true;
+      scene.add(dir);
+      const point = new THREE.PointLight(0xff2a6d, 1.2, 50);
+      point.position.set(0, 8, 0);
+      scene.add(point);
+
+      // Пол
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(70, 70),
+        new THREE.MeshStandardMaterial({ color: 0x1a1a2e, roughness: 0.9 })
+      );
+      floor.rotation.x = -Math.PI / 2;
+      floor.receiveShadow = true;
+      scene.add(floor);
+      scene.add(new THREE.GridHelper(70, 35, 0x333355, 0x222244));
+
+      // Босс
+      const bossGroup = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: 0x8b0000, roughness: 0.45, metalness: 0.25, emissive: 0x330000
+      });
+      bossMesh = new THREE.Mesh(new THREE.BoxGeometry(5.2, 6.5, 4.2), bodyMat);
+      bossMesh.position.y = 3.25;
+      bossMesh.castShadow = true;
+      bossGroup.add(bossMesh);
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(3, 2.6, 2.8), bodyMat);
+      head.position.y = 7.6;
+      head.castShadow = true;
+      bossGroup.add(head);
+
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2222 });
+      const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.4, 10, 10), eyeMat);
+      eyeL.position.set(-0.7, 7.8, 1.3);
+      const eyeR = eyeL.clone(); eyeR.position.x = 0.7;
+      bossGroup.add(eyeL, eyeR);
+
+      const armGeo = new THREE.BoxGeometry(1.3, 4.2, 1.3);
+      const armL = new THREE.Mesh(armGeo, bodyMat);
+      armL.position.set(-3.4, 3.8, 0);
+      armL.castShadow = true;
+      const armR = armL.clone(); armR.position.x = 3.4;
+      bossGroup.add(armL, armR);
+
+      // Имя
+      const canvas = document.createElement('canvas');
+      canvas.width = 512; canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ff2a6d';
+      ctx.font = 'bold 70px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText('ХУЙНЮ', 256, 90);
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: new THREE.CanvasTexture(canvas), transparent: true
+      }));
+      sprite.scale.set(7.5, 1.9, 1);
+      sprite.position.y = 10.2;
+      bossGroup.add(sprite);
+
+      boss = bossGroup;
+      boss.position.set(0, 0, -16);
+      scene.add(boss);
+
+      localPlayer = createPlayerMesh(0x2a6dff);
+      localPlayer.position.set(-3.5, 1, 7);
+      scene.add(localPlayer);
+
+      clock = new THREE.Clock();
+    }
+
+    function createPlayerMesh(color) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.42, 1.0, 6, 12),
+        new THREE.MeshStandardMaterial({ color, roughness: 0.5 })
+      );
+      body.position.y = 0.95;
+      body.castShadow = true;
+      g.add(body);
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.35, 10, 10),
+        new THREE.MeshStandardMaterial({ color: 0xffdbac })
+      );
+      head.position.y = 1.85;
+      head.castShadow = true;
+      g.add(head);
+      const gun = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 0.14, 0.85),
+        new THREE.MeshStandardMaterial({ color: 0x333, metalness: 0.7 })
+      );
+      gun.position.set(0.45, 1.15, -0.35);
+      g.add(gun);
+      return g;
+    }
+
+    // ==================== ТАЧ-УПРАВЛЕНИЕ ====================
+    function setupTouch() {
+      const base = document.getElementById('joystickBase');
+      const knob = document.getElementById('joystickKnob');
+      const zone = document.getElementById('joystickZone');
+      const lookZone = document.getElementById('lookZone');
+      const btnShoot = document.getElementById('btnShoot');
+      const btnJump = document.getElementById('btnJump');
+
+      // Джойстик
+      function joyStart(e) {
+        e.preventDefault();
+        joyActive = true;
+        const t = e.changedTouches[0];
+        updateJoy(t.clientX, t.clientY);
+      }
+      function joyMove(e) {
+        if (!joyActive) return;
+        e.preventDefault();
+        const t = e.changedTouches[0];
+        updateJoy(t.clientX, t.clientY);
+      }
+      function joyEnd(e) {
+        joyActive = false;
+        joyVec.x = 0; joyVec.y = 0;
+        knob.style.left = '40px';
+        knob.style.top = '40px';
+      }
+      function updateJoy(cx, cy) {
+        const rect = base.getBoundingClientRect();
+        const cx0 = rect.left + rect.width / 2;
+        const cy0 = rect.top + rect.height / 2;
+        let dx = cx - cx0;
+        let dy = cy - cy0;
+        const max = 40;
+        const len = Math.sqrt(dx*dx + dy*dy);
+        if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+        knob.style.left = (40 + dx) + 'px';
+        knob.style.top = (40 + dy) + 'px';
+        joyVec.x = dx / max;
+        joyVec.y = dy / max;
+      }
+
+      zone.addEventListener('touchstart', joyStart, { passive: false });
+      zone.addEventListener('touchmove', joyMove, { passive: false });
+      zone.addEventListener('touchend', joyEnd);
+      zone.addEventListener('touchcancel', joyEnd);
+
+      // Взгляд (правая сторона)
+      lookZone.addEventListener('touchstart', e => {
+        e.preventDefault();
+        const t = e.changedTouches[0];
+        lookTouchId = t.identifier;
+        lastLookX = t.clientX;
+        lastLookY = t.clientY;
+      }, { passive: false });
+
+      lookZone.addEventListener('touchmove', e => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          if (t.identifier === lookTouchId) {
+            const dx = t.clientX - lastLookX;
+            const dy = t.clientY - lastLookY;
+            yaw -= dx * 0.0055;
+            pitch -= dy * 0.0045;
+            pitch = Math.max(-1.2, Math.min(1.2, pitch));
+            lastLookX = t.clientX;
+            lastLookY = t.clientY;
+          }
+        }
+      }, { passive: false });
+
+      lookZone.addEventListener('touchend', e => {
+        for (const t of e.changedTouches) {
+          if (t.identifier === lookTouchId) lookTouchId = null;
+        }
+      });
+
+      // Стрельба
+      btnShoot.addEventListener('touchstart', e => {
+        e.preventDefault();
+        shootHeld = true;
+        btnShoot.classList.add('active');
+        tryShoot();
+      }, { passive: false });
+      btnShoot.addEventListener('touchend', () => {
+        shootHeld = false;
+        btnShoot.classList.remove('active');
+      });
+      btnShoot.addEventListener('touchcancel', () => {
+        shootHeld = false;
+        btnShoot.classList.remove('active');
+      });
+
+      // Прыжок
+      btnJump.addEventListener('touchstart', e => {
+        e.preventDefault();
+        if (isGrounded && playerHp > 0) {
+          velocityY = JUMP_FORCE;
+          isGrounded = false;
+        }
+      }, { passive: false });
+    }
+
+    // ==================== СТРЕЛЬБА ====================
+    function tryShoot() {
+      if (!canFire || playerHp <= 0 || !gameStarted) return;
+      canFire = false;
+      setTimeout(() => canFire = true, FIRE_RATE * 1000);
+
+      const dir = new THREE.Vector3(0, 0, -1);
+      dir.applyQuaternion(camera.quaternion);
+      dir.normalize();
+
+      const origin = camera.position.clone().add(dir.clone().multiplyScalar(1.5));
+      spawnBullet(origin, dir, true);
+
+      if (conn && conn.open) {
+        conn.send({
+          type: 'shoot',
+          origin: { x: origin.x, y: origin.y, z: origin.z },
+          dir: { x: dir.x, y: dir.y, z: dir.z }
+        });
+      }
+    }
+
+    function spawnBullet(origin, dir, isLocal) {
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.13, 6, 6),
+        new THREE.MeshBasicMaterial({ color: isLocal ? 0x00ffff : 0xffaa00 })
+      );
+      mesh.position.copy(origin);
+      scene.add(mesh);
+      bullets.push({ mesh, vel: dir.clone().multiplyScalar(BULLET_SPEED), life: 2.2, isLocal });
+    }
+
+    // ==================== ЛОГИКА ====================
+    function updateLocalPlayer(dt) {
+      if (playerHp <= 0) return;
+
+      const forward = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+      const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+
+      let move = new THREE.Vector3();
+      // Джойстик: y отрицательный = вперёд
+      move.add(forward.clone().multiplyScalar(-joyVec.y));
+      move.add(right.clone().multiplyScalar(joyVec.x));
+
+      if (move.lengthSq() > 0.01) {
+        move.normalize().multiplyScalar(PLAYER_SPEED * dt);
+        localPlayer.position.add(move);
+      }
+
+      velocityY -= GRAVITY * dt;
+      localPlayer.position.y += velocityY * dt;
+      if (localPlayer.position.y <= 1) {
+        localPlayer.position.y = 1;
+        velocityY = 0;
+        isGrounded = true;
+      }
+
+      localPlayer.position.x = Math.max(-32, Math.min(32, localPlayer.position.x));
+      localPlayer.position.z = Math.max(-32, Math.min(32, localPlayer.position.z));
+      localPlayer.rotation.y = yaw;
+
+      // Камера 3-го лица
+      const camOffset = new THREE.Vector3(0, 2.4, 5.8);
+      camOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+      const targetCam = localPlayer.position.clone().add(camOffset).add(new THREE.Vector3(0, 1.2, 0));
+      camera.position.lerp(targetCam, 0.28);
+
+      const lookTarget = new THREE.Vector3(
+        localPlayer.position.x + Math.sin(yaw) * 12,
+        localPlayer.position.y + 1.6 + Math.sin(pitch) * 7,
+        localPlayer.position.z + Math.cos(yaw) * 12
+      );
+      camera.lookAt(lookTarget);
+
+      // Автострельба при удержании
+      if (shootHeld) tryShoot();
+    }
+
+    function updateBoss(dt) {
+      if (bossHp <= 0) return;
+      let target = localPlayer.position.clone();
+      if (remotePlayer) {
+        const d1 = boss.position.distanceTo(localPlayer.position);
+        const d2 = boss.position.distanceTo(remotePlayer.position);
+        if (d2 < d1) target = remotePlayer.position.clone();
+      }
+      const dir = target.clone().sub(boss.position);
+      dir.y = 0;
+      const dist = dir.length();
+      if (dist > 4.2) {
+        dir.normalize();
+        boss.position.add(dir.multiplyScalar(BOSS_SPEED * dt));
+        boss.lookAt(target.x, boss.position.y, target.z);
+      }
+      const now = clock.getElapsedTime();
+      if (dist < 6.2 && now - lastBossAttack > 1.5) {
+        lastBossAttack = now;
+        if (boss.position.distanceTo(localPlayer.position) < 6.8) takeDamage(BOSS_DAMAGE);
+        bossMesh.scale.set(1.12, 0.92, 1.12);
+        setTimeout(() => bossMesh.scale.set(1, 1, 1), 160);
+      }
+      bossMesh.position.y = 3.25 + Math.sin(now * 1.4) * 0.12;
+    }
+
+    function updateBullets(dt) {
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        b.mesh.position.add(b.vel.clone().multiplyScalar(dt));
+        b.life -= dt;
+        if (bossHp > 0 && b.mesh.position.distanceTo(boss.position.clone().add(new THREE.Vector3(0, 3.5, 0))) < 4.2) {
+          if (b.isLocal) {
+            bossHp -= BULLET_DAMAGE;
+            updateBars();
+            bossMesh.material.emissive.setHex(0xff0000);
+            setTimeout(() => bossMesh.material.emissive.setHex(0x330000), 70);
+            if (conn && conn.open) conn.send({ type: 'bossHp', hp: bossHp });
+            if (bossHp <= 0) winGame();
+          }
+          scene.remove(b.mesh);
+          bullets.splice(i, 1);
+          continue;
+        }
+        if (b.life <= 0) {
+          scene.remove(b.mesh);
+          bullets.splice(i, 1);
+        }
+      }
+    }
+
+    function takeDamage(amount) {
+      playerHp = Math.max(0, playerHp - amount);
+      updateBars();
+      damageFlash.style.opacity = '1';
+      setTimeout(() => damageFlash.style.opacity = '0', 100);
+      if (conn && conn.open) conn.send({ type: 'playerHp', hp: playerHp });
+      if (playerHp <= 0) loseGame();
+    }
+
+    function winGame() {
+      gameStarted = false;
+      winLose.style.display = 'flex';
+      document.getElementById('winLoseText').textContent = 'ХУЙНЮ УНИЧТОЖЕН!';
+      document.getElementById('winLoseText').className = 'win';
+      if (conn && conn.open) conn.send({ type: 'win' });
+    }
+    function loseGame() {
+      gameStarted = false;
+      winLose.style.display = 'flex';
+      document.getElementById('winLoseText').textContent = 'ВЫ ПОГИБЛИ...';
+      document.getElementById('winLoseText').className = 'lose';
+    }
+
+    // ==================== СЕТЬ ====================
+    function startHost() {
+      isHost = true;
+      peer = new Peer({ debug: 1 });
+      peer.on('open', id => {
+        roomInfo.style.display = 'block';
+        roomInfo.innerHTML = `ID комнаты:<br><b style="color:#0ff;font-size:1.05rem">${id}</b>`;
+        copyBtn.style.display = 'inline-block';
+        copyBtn.onclick = () => {
+          navigator.clipboard.writeText(id).then(() => {
+            copyBtn.textContent = 'Скопировано!';
+            setTimeout(() => copyBtn.textContent = 'Скопировать ID', 1500);
+          }).catch(() => {
+            // fallback
+            const ta = document.createElement('textarea');
+            ta.value = id;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            copyBtn.textContent = 'Скопировано!';
+            setTimeout(() => copyBtn.textContent = 'Скопировать ID', 1500);
+          });
+        };
+        setStatus('Ждём друга...');
+      });
+      peer.on('connection', c => {
+        conn = c;
+        setupConnection();
+        setStatus('Друг подключился!');
+        startGame();
+      });
+      peer.on('error', err => setStatus('Ошибка: ' + (err.type || err)));
+    }
+
+    function startJoin(id) {
+      isHost = false;
+      peer = new Peer({ debug: 1 });
+      peer.on('open', () => {
+        conn = peer.connect(id, { reliable: true });
+        setupConnection();
+      });
+      peer.on('error', err => setStatus('Ошибка: ' + (err.type || err)));
+    }
+
+    function setupConnection() {
+      conn.on('open', () => {
+        setStatus('Соединение есть!');
+        if (!isHost) startGame();
+      });
+      conn.on('data', data => {
+        if (data.type === 'state') remoteState = data;
+        else if (data.type === 'shoot') {
+          spawnBullet(
+            new THREE.Vector3(data.origin.x, data.origin.y, data.origin.z),
+            new THREE.Vector3(data.dir.x, data.dir.y, data.dir.z),
+            false
+          );
+        } else if (data.type === 'bossHp') {
+          bossHp = data.hp;
+          updateBars();
+          if (bossHp <= 0) winGame();
+        } else if (data.type === 'win') winGame();
+      });
+      conn.on('close', () => setStatus('Друг отключился'));
+    }
+
+    function sendState() {
+      if (!conn || !conn.open || !gameStarted) return;
+      conn.send({
+        type: 'state',
+        x: localPlayer.position.x,
+        y: localPlayer.position.y,
+        z: localPlayer.position.z,
+        rot: yaw,
+        hp: playerHp
+      });
+    }
+
+    function updateRemotePlayer() {
+      if (!remoteState) return;
+      if (!remotePlayer) {
+        remotePlayer = createPlayerMesh(0xff6b2a);
+        scene.add(remotePlayer);
+      }
+      remotePlayer.position.lerp(new THREE.Vector3(remoteState.x, remoteState.y, remoteState.z), 0.4);
+      remotePlayer.rotation.y = remoteState.rot;
+    }
+
+    function startGame() {
+      menu.style.display = 'none';
+      hud.style.display = 'block';
+      touchUI.style.display = 'block';
+      gameStarted = true;
+      updateBars();
+      setStatus('Убей ХУЙНЮ!');
+      setTimeout(() => setStatus(''), 2500);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (!renderer) return;
+      if (!gameStarted) {
+        renderer.render(scene, camera);
+        return;
+      }
+      const dt = Math.min(clock.getDelta(), 0.05);
+      updateLocalPlayer(dt);
+      updateBoss(dt);
+      updateBullets(dt);
+      updateRemotePlayer();
+      sendState();
+      renderer.render(scene, camera);
+    }
+
+    // Старт
+    document.getElementById('btnHost').onclick = () => {
+      document.getElementById('btnHost').disabled = true;
+      startHost();
+    };
+    document.getElementById('btnJoin').onclick = () => {
+      const id = document.getElementById('joinId').value.trim();
+      if (!id) { alert('Введи ID комнаты'); return; }
+      document.getElementById('btnJoin').disabled = true;
+      startJoin(id);
+    };
+
+    initScene();
+    setupTouch();
+    animate();
+  </script>
+</body>
+</html>
